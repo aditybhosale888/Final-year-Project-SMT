@@ -6,6 +6,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal.jsx';
 import AddEntityModal from '../../components/admin/AddEntityModal.jsx';
 import AdminSearchToolbar from '../../components/admin/AdminSearchToolbar.jsx';
 import DepartmentSelect from '../../components/ui/DepartmentSelect.jsx';
+import ProfilePhoto from '../../components/ProfilePhoto.jsx';
 
 const emptyForm = {
   name: '',
@@ -136,7 +137,14 @@ export default function AdminTeachersPage() {
               visibleTeachers.map((t) => (
                 <tr key={t._id} className="border-t border-slate-700 transition-colors hover:bg-slate-700/40">
                   <td className="px-4 py-3 font-medium text-slate-900">
-                    {t.name}
+                    <div className="flex items-center gap-3">
+                      <ProfilePhoto
+                        user={t.user}
+                        name={t.name}
+                        className="h-9 w-9 text-xs"
+                      />
+                      {t.name}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -180,7 +188,12 @@ export default function AdminTeachersPage() {
           </div>
         ) : visibleTeachers.map((teacher) => (
           <article key={teacher._id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
+              <ProfilePhoto
+                user={teacher.user}
+                name={teacher.name}
+                className="h-10 w-10 text-xs"
+              />
               <h3 className="break-words font-semibold text-slate-900">{teacher.name}</h3>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">

@@ -12,6 +12,7 @@ import attendanceRoutes from './routes/attendanceRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import timetableRoutes from './routes/timetableRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import fileRoutes from './routes/fileRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -34,6 +35,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/files', fileRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/teachers', teacherRoutes);

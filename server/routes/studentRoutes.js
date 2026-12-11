@@ -36,9 +36,9 @@ router.put(
   validateProfilePhotoUpload,
   updateStudentProfile
 );
+router.get('/', authorize('admin', 'teacher'), requireAdminDepartment, listStudents);
 router.get('/:id/profile', authorize('admin', 'teacher'), requireAdminDepartment, getStudentProfileById);
 router.get('/:id/profile/photo', authorize('admin', 'teacher'), requireAdminDepartment, getStudentProfilePhotoById);
-router.get('/', authorize('admin', 'teacher'), requireAdminDepartment, listStudents);
 router.get('/:id', authorize('admin', 'teacher', 'student'), requireAdminDepartment, getStudent);
 router.post('/', authorize('admin'), requireAdminDepartment, parseIdCardUpload, validateIdCardUpload, createStudent);
 router.put('/:id', authorize('admin'), requireAdminDepartment, updateStudent);

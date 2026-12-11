@@ -5,6 +5,7 @@ import PageHeader from '../../components/ui/PageHeader.jsx';
 import LoadingSpinner from '../../components/LoadingSpinner.jsx';
 import { teachersApi } from '../../services/api.js';
 import TeacherProfileModal from '../../components/TeacherProfileModal.jsx';
+import ProfilePhoto from '../../components/ProfilePhoto.jsx';
 
 export default function StudentTeachersPage() {
   const [teachers, setTeachers] = useState([]);
@@ -41,7 +42,12 @@ export default function StudentTeachersPage() {
               className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProfilePhoto
+                    user={teacher}
+                    name={teacher.fullName}
+                    className="h-11 w-11 text-sm"
+                  />
                   <h3 className="break-words text-lg font-semibold text-slate-900">{teacher.fullName}</h3>
                 </div>
                 <button

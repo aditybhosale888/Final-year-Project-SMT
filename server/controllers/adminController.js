@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
-import { resolveIdCardPath } from '../middleware/idCardUpload.js';
+import { streamFromGridFS } from '../utils/gridfs.js';
+import { sameDepartment } from '../utils/profileResponse.js';
 
 export async function listPendingStudents(req, res) {
   try {
@@ -9,7 +10,7 @@ export async function listPendingStudents(req, res) {
       accountStatus: 'pending',
       department: req.user.department,
     })
-      .select('fullName name email rollNumber department semester idCardUploadedAt createdAt')
+      .select('fullName name email rollNumber department semester idCardUploadedAt createdAt updatedAt profilePhotoFileId')
       .sort({ createdAt: 1 })
       .lean();
 
@@ -23,6 +24,14 @@ export async function listPendingStudents(req, res) {
         semester: student.semester,
         appliedAt: student.idCardUploadedAt || student.createdAt,
         idCardUrl: `/api/admin/students/${student._id}/id-card`,
+        hasProfilePhoto: Boolean(student.profilePhotoFileId),
+        profilePhotoUrl: student.profilePhotoFileId
+          ? `/api/files/profile-photo/${student._id}`
+          : null,
+        profilePhoto: student.profilePhotoFileId
+          ? `/api/files/profile-photo/${student._id}`
+          : null,
+        updatedAt: student.updatedAt,
       }))
     );
   } catch (error) {
@@ -31,41 +40,23 @@ export async function listPendingStudents(req, res) {
   }
 }
 
-export async function getPendingStudentIdCard(req, res, next) {
+export async function getStudentIdCard(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ message: 'Pending student not found' });
+    return res.status(404).json({ message: 'Student not found' });
   }
 
   try {
     const student = await User.findOne({
       _id: req.params.id,
       role: 'student',
-      department: req.user.department,
-    }).select('idCardUrl');
-    if (!student?.idCardUrl) {
+    }).select('+idCardFileId');
+    if (!student || !sameDepartment(student.department, req.user.department)) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+    if (!student.idCardFileId) {
       return res.status(404).json({ message: 'Student ID card not found' });
     }
-
-    let filePath;
-    try {
-      filePath = resolveIdCardPath(student.idCardUrl);
-    } catch (error) {
-      console.error('Invalid stored ID card path', error);
-      return res.status(404).json({ message: 'Student ID card not found' });
-    }
-
-    return res.sendFile(
-      filePath,
-      { headers: { 'Cache-Control': 'private, no-store' } },
-      (error) => {
-        if (!error) return;
-        if (error.code === 'ENOENT' && !res.headersSent) {
-          res.status(404).json({ message: 'Student ID card not found' });
-          return;
-        }
-        next(error);
-      }
-    );
+    return await streamFromGridFS(student.idCardFileId, res);
   } catch (error) {
     console.error('Failed to load pending student ID card', error);
     return res.status(500).json({ message: 'Could not load student ID card' });
@@ -89,9 +80,11 @@ export async function updateStudentStatus(req, res) {
     const student = await User.findOne({
       _id: req.params.id,
       role: 'student',
-      department: req.user.department,
     });
     if (!student) return res.status(404).json({ message: 'Student not found' });
+    if (!sameDepartment(student.department, req.user.department)) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
     if (student.accountStatus !== 'pending') {
       return res.status(409).json({ message: 'This student request has already been reviewed' });
     }

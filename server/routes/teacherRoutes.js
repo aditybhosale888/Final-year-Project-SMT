@@ -15,10 +15,10 @@ const router = Router();
 
 router.use(authenticate);
 router.get('/directory', authorize('student', 'admin'), requireAdminDepartment, listStudentTeacherDirectory);
+router.get('/', authorize('admin'), requireAdminDepartment, listTeachers);
 router.get('/:id/profile', authorize('admin', 'student'), requireAdminDepartment, getTeacherProfileById);
 router.get('/:id/profile/photo', authorize('admin', 'student'), requireAdminDepartment, getTeacherProfilePhotoById);
-router.get('/', authorize('admin'), requireAdminDepartment, listTeachers);
-router.get('/:id', authorize('admin', 'teacher'), requireAdminDepartment, getTeacher);
+router.get('/:id', authorize('admin', 'teacher', 'student'), requireAdminDepartment, getTeacher);
 router.post('/', authorize('admin'), requireAdminDepartment, createTeacher);
 router.put('/:id', authorize('admin'), requireAdminDepartment, updateTeacher);
 router.delete('/:id', authorize('admin'), requireAdminDepartment, deleteTeacher);

@@ -3,6 +3,7 @@ import Alert from '../../components/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { adminApi } from '../../services/api.js';
+import ProfilePhoto from '../../components/ProfilePhoto.jsx';
 
 export default function AdminPendingStudentsPage() {
   const [students, setStudents] = useState([]);
@@ -129,7 +130,16 @@ export default function AdminPendingStudentsPage() {
               students.map((student) => (
                 <tr key={student.id} className="border-t border-slate-200">
                   <td className="px-4 py-3 font-medium">{student.rollNumber}</td>
-                  <td className="px-4 py-3">{student.fullName}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <ProfilePhoto
+                        user={student}
+                        name={student.fullName}
+                        className="h-9 w-9 text-xs"
+                      />
+                      {student.fullName}
+                    </div>
+                  </td>
                   <td className="px-4 py-3">{student.email}</td>
                   <td className="px-4 py-3">{student.semester || '—'}</td>
                   <td className="px-4 py-3">

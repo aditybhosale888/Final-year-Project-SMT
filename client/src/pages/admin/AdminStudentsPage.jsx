@@ -8,6 +8,7 @@ import AddEntityModal from '../../components/admin/AddEntityModal.jsx';
 import AdminSearchToolbar from '../../components/admin/AdminSearchToolbar.jsx';
 import DepartmentSelect from '../../components/ui/DepartmentSelect.jsx';
 import SemesterSelect from '../../components/ui/SemesterSelect.jsx';
+import ProfilePhoto from '../../components/ProfilePhoto.jsx';
 
 const emptyForm = {
   name: '',
@@ -63,7 +64,7 @@ export default function AdminStudentsPage() {
     e.preventDefault();
     setError('');
     if (!editingStudent && !idCard) {
-      setError('Upload a JPG, PNG, or WEBP college ID card (maximum 2 MB).');
+      setError('Upload a JPG, PNG, or WEBP college ID card (maximum 5 MB).');
       return;
     }
 
@@ -204,7 +205,16 @@ export default function AdminStudentsPage() {
               visibleStudents.map((s) => (
                 <tr key={s._id} className="border-t border-slate-200">
                   <td className="px-4 py-3">{s.rollNumber}</td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{s.name}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">
+                    <div className="flex items-center gap-3">
+                      <ProfilePhoto
+                        user={s.user}
+                        name={s.name}
+                        className="h-9 w-9 text-xs"
+                      />
+                      {s.name}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
@@ -254,9 +264,16 @@ export default function AdminStudentsPage() {
           </div>
         ) : visibleStudents.map((student) => (
           <article key={student._id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="min-w-0">
-              <h3 className="break-words font-semibold text-slate-900">{student.name}</h3>
-              <p className="mt-1 break-all text-sm text-slate-600">{student.rollNumber}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <ProfilePhoto
+                user={student.user}
+                name={student.name}
+                className="h-10 w-10 text-xs"
+              />
+              <div className="min-w-0">
+                <h3 className="break-words font-semibold text-slate-900">{student.name}</h3>
+                <p className="mt-1 break-all text-sm text-slate-600">{student.rollNumber}</p>
+              </div>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
               <button
@@ -395,9 +412,9 @@ export default function AdminStudentsPage() {
                       ['image/png', 'png'],
                       ['image/webp', 'webp'],
                     ].some(([type, ext]) => file.type === type && extension === ext);
-                  if (file && (!supportedFile || file.size === 0 || file.size > 2 * 1024 * 1024)) {
+                  if (file && (!supportedFile || file.size === 0 || file.size > 5 * 1024 * 1024)) {
                     setIdCard(null);
-                    setError('Choose a JPG, PNG, or WEBP college ID card no larger than 2 MB.');
+                    setError('Choose a JPG, PNG, or WEBP college ID card no larger than 5 MB.');
                     event.target.value = '';
                     return;
                   }

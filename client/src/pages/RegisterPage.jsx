@@ -8,7 +8,7 @@ import DepartmentSelect from '../components/ui/DepartmentSelect.jsx';
 import SemesterSelect from '../components/ui/SemesterSelect.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const maxIdCardSize = 2 * 1024 * 1024;
+const maxIdCardSize = 5 * 1024 * 1024;
 const allowedIdCardTypes = new Map([
   ['image/jpeg', ['.jpg', '.jpeg']],
   ['image/png', ['.png']],
@@ -71,7 +71,7 @@ export default function RegisterPage() {
     }
     if (file.size > maxIdCardSize) {
       setIdCard(null);
-      setFileError('ID card image must be 2 MB or smaller.');
+      setFileError('ID card image must be 5 MB or smaller.');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -270,7 +270,7 @@ export default function RegisterPage() {
                     >
                       <span className="font-semibold text-indigo-700">Drop your ID card here</span>
                       <span className="mt-1 text-sm text-slate-500">
-                        or tap to choose JPG, PNG, or WEBP (max 2 MB)
+                        or tap to choose JPG, PNG, or WEBP (max 5 MB)
                       </span>
                       <input
                         ref={fileInputRef}

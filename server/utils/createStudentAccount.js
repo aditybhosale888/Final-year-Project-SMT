@@ -1,6 +1,13 @@
 import User from '../models/User.js';
 import Student from '../models/Student.js';
-import { removeIdCardFile, saveIdCardFile } from '../middleware/idCardUpload.js';
+import { deleteFromGridFS, uploadToGridFS } from './gridfs.js';
+import { randomUUID } from 'node:crypto';
+
+const imageExtensions = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
 
 export async function createStudentAccount({
   fullName,
@@ -15,12 +22,20 @@ export async function createStudentAccount({
   approvedBy = null,
 }) {
   const selectedDepartment = department || 'Computer Engineering';
-  let idCardUrl;
+  let idCardFileId;
   let user;
   let student;
 
   try {
-    idCardUrl = await saveIdCardFile(idCardFile);
+    const extension = imageExtensions[idCardFile.mimetype];
+    if (!extension) throw new Error('Unsupported ID card image type');
+    const idCardUpload = await uploadToGridFS(
+      idCardFile.buffer,
+      `${randomUUID()}${extension}`,
+      idCardFile.mimetype,
+      { purpose: 'id-card' }
+    );
+    idCardFileId = idCardUpload.fileId;
     user = await User.create({
       fullName,
       email,
@@ -30,7 +45,8 @@ export async function createStudentAccount({
       department: selectedDepartment,
       class: className,
       semester,
-      idCardUrl,
+      idCardFileId,
+      idCardContentType: idCardUpload.contentType,
       idCardUploadedAt: new Date(),
       accountStatus,
       approvedBy,
@@ -65,13 +81,7 @@ export async function createStudentAccount({
         console.error('Failed to remove incomplete student account', cleanupError);
       }
     }
-    if (idCardUrl) {
-      try {
-        await removeIdCardFile(idCardUrl);
-      } catch (cleanupError) {
-        console.error('Failed to remove incomplete ID card upload', cleanupError);
-      }
-    }
+    if (idCardFileId) await deleteFromGridFS(idCardFileId);
     throw error;
   }
 }

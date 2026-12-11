@@ -35,12 +35,9 @@ const userSchema = new mongoose.Schema(
     department: { type: String, trim: true, enum: DEPARTMENTS, default: 'Computer Engineering' },
     class: { type: String, trim: true, enum: [...COMPUTER_CLASSES, ''], default: '' },
     semester: { type: Number, min: 1, max: 6 },
-    idCardUrl: {
-      type: String,
-      required: function requiredForNewStudent() {
-        return this.isNew && this.role === 'student';
-      },
-    },
+    idCardFileId: { type: mongoose.Schema.Types.ObjectId, default: null, select: false },
+    idCardContentType: { type: String, default: null, select: false },
+    idCardUrl: { type: String, default: null, select: false },
     idCardUploadedAt: { type: Date, default: null },
     accountStatus: {
       type: String,
@@ -52,7 +49,8 @@ const userSchema = new mongoose.Schema(
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     approvedAt: { type: Date, default: null },
     rejectionReason: { type: String, trim: true, default: '' },
-    profilePhoto: { type: String, default: null },
+    profilePhotoFileId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    profilePhotoContentType: { type: String, default: null, select: false },
     mobileNumber: { type: String, trim: true, default: '' },
     parentMobileNumber: { type: String, trim: true, default: '' },
     villageName: { type: String, trim: true, default: '' },
@@ -73,7 +71,25 @@ const userSchema = new mongoose.Schema(
     name: { type: String, trim: true, select: false },
     password: { type: String, select: false },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_document, result) {
+        result.hasProfilePhoto = Boolean(result.profilePhotoFileId);
+        result.profilePhotoUrl = result.profilePhotoFileId
+          ? `/api/files/profile-photo/${result._id}`
+          : null;
+        result.profilePhoto = result.profilePhotoUrl;
+        result.hasIdCard = Boolean(result.idCardFileId);
+        delete result.profilePhotoFileId;
+        delete result.profilePhotoContentType;
+        delete result.idCardFileId;
+        delete result.idCardContentType;
+        delete result.idCardUrl;
+        return result;
+      },
+    },
+  }
 );
 
 userSchema.pre('save', async function hashPassword() {

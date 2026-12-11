@@ -29,7 +29,7 @@ export async function authenticate(req, res, next) {
 
   try {
     const user = await User.findById(decoded.userId)
-      .select('+name +department +class +semester +role');
+      .select('+name +department +class +semester +role +idCardFileId');
     if (!user) {
       return res.status(401).json({ message: 'User not found' });
     }
@@ -60,15 +60,23 @@ export function requireApprovedStudent(req, res, next) {
 }
 
 export function requireDepartment(req, res, next) {
-  if (!DEPARTMENTS.includes(req.user?.department)) {
+  const department = typeof req.user?.department === 'string'
+    ? req.user.department.trim()
+    : '';
+  if (!DEPARTMENTS.includes(department)) {
     return res.status(403).json({ message: 'A valid department is required for this account' });
   }
+  req.user.department = department;
   return next();
 }
 
 export function requireAdminDepartment(req, res, next) {
-  if (req.user?.role === 'admin' && !DEPARTMENTS.includes(req.user.department)) {
-    return res.status(403).json({ message: 'A valid department is required for this admin account' });
+  if (req.user?.role === 'admin') {
+    const department = typeof req.user.department === 'string' ? req.user.department.trim() : '';
+    if (!DEPARTMENTS.includes(department)) {
+      return res.status(403).json({ message: 'A valid department is required for this admin account' });
+    }
+    req.user.department = department;
   }
   return next();
 }

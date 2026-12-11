@@ -4,7 +4,12 @@ import Alert from '../../components/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
-import { getStudentProfile, studentsApi, updateStudentProfile } from '../../services/api.js';
+import {
+  getProfilePhotoUrl,
+  getStudentProfile,
+  unwrapProfileResponse,
+  updateStudentProfile,
+} from '../../services/api.js';
 
 const emptyPersonalDetails = {
   mobileNumber: '',
@@ -40,8 +45,9 @@ export default function StudentProfilePage() {
       try {
         const { data } = await getStudentProfile();
         if (!active) return;
-        const nextProfile = data.profile;
+        const nextProfile = unwrapProfileResponse(data);
         setProfile(nextProfile);
+        setPhotoUrl(getProfilePhotoUrl(nextProfile) || '');
         setForm({
           mobileNumber: nextProfile.mobileNumber || '',
           parentMobileNumber: nextProfile.parentMobileNumber || '',
@@ -52,17 +58,7 @@ export default function StudentProfilePage() {
           bloodGroup: nextProfile.bloodGroup || '',
         });
 
-        if (nextProfile.profilePhoto) {
-          try {
-            const { data: photoBlob } = await studentsApi.getProfilePhoto();
-            if (active) {
-              setPhotoUrl(URL.createObjectURL(photoBlob));
-              setPhotoFailed(false);
-            }
-          } catch (photoError) {
-            if (active) setError(photoError.message || 'Unable to load profile photo.');
-          }
-        }
+        setPhotoFailed(false);
       } catch (err) {
         if (active) setError(err.message || 'Failed to load student profile');
       } finally {
@@ -80,10 +76,6 @@ export default function StudentProfilePage() {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
 
-  useEffect(() => () => {
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-  }, [photoUrl]);
-
   const setField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: '' }));
@@ -98,8 +90,8 @@ export default function StudentProfilePage() {
       event.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setErrors((current) => ({ ...current, profilePhoto: 'Profile photo must be 2 MB or smaller.' }));
+    if (file.size > 5 * 1024 * 1024) {
+      setErrors((current) => ({ ...current, profilePhoto: 'Profile photo must be 5 MB or smaller.' }));
       event.target.value = '';
       return;
     }
@@ -136,34 +128,23 @@ export default function StudentProfilePage() {
     setSaving(true);
     try {
       const { data } = await updateStudentProfile(formData);
-      setProfile(data.profile);
+      const nextProfile = unwrapProfileResponse(data);
+      setProfile(nextProfile);
+      setPhotoUrl(getProfilePhotoUrl(nextProfile) || '');
+      setPhotoFailed(false);
       setForm({
-        mobileNumber: data.profile.mobileNumber || '',
-        parentMobileNumber: data.profile.parentMobileNumber || '',
-        villageName: data.profile.villageName || '',
-        address: data.profile.address || '',
-        dateOfBirth: data.profile.dateOfBirth || '',
-        gender: data.profile.gender || '',
-        bloodGroup: data.profile.bloodGroup || '',
+        mobileNumber: nextProfile.mobileNumber || '',
+        parentMobileNumber: nextProfile.parentMobileNumber || '',
+        villageName: nextProfile.villageName || '',
+        address: nextProfile.address || '',
+        dateOfBirth: nextProfile.dateOfBirth || '',
+        gender: nextProfile.gender || '',
+        bloodGroup: nextProfile.bloodGroup || '',
       });
       setPhotoFile(null);
       if (photoPreview) {
         URL.revokeObjectURL(photoPreview);
         setPhotoPreview('');
-      }
-      if (data.profile.profilePhoto) {
-        try {
-          const { data: photoBlob } = await studentsApi.getProfilePhoto();
-          setPhotoUrl((current) => {
-            if (current) URL.revokeObjectURL(current);
-            return URL.createObjectURL(photoBlob);
-          });
-          setPhotoFailed(false);
-        } catch (photoError) {
-          setPhotoUrl('');
-          setPhotoFailed(true);
-          setError(photoError.message || 'Profile saved, but the photo could not be loaded.');
-        }
       }
       setSuccess('Profile updated successfully.');
       setEditing(false);

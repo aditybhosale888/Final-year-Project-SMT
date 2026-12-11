@@ -8,6 +8,9 @@ import { DEPARTMENTS, isSemesterForClass } from '../utils/academics.js';
 
 function userResponse(user) {
   const fullName = user.fullName || user.name;
+  const profilePhotoUrl = user.profilePhotoFileId
+    ? `/api/files/profile-photo/${user._id}`
+    : null;
   return {
     _id: user._id,
     id: user._id,
@@ -24,14 +27,31 @@ function userResponse(user) {
       : 'Computer Engineering',
     class: typeof user.class === 'string' ? user.class : '',
     semester: user.semester ?? null,
+    mobile: user.mobileNumber || '',
+    parentMobile: user.parentMobileNumber || '',
+    village: user.villageName || '',
+    address: user.address || '',
+    dob: user.dateOfBirth || null,
+    gender: user.gender || '',
+    bloodGroup: user.bloodGroup || '',
+    designation: user.designation || '',
+    qualification: user.qualification || '',
+    specialization: user.specialization || '',
+    experience: user.experienceYears ?? 0,
+    cabinLocation: user.cabinLocation || '',
+    officeHours: user.officeHours || '',
+    assignedSubjects: [],
+    hasProfilePhoto: Boolean(user.profilePhotoFileId),
+    profilePhotoUrl,
+    hasIdCard: Boolean(user.idCardFileId),
+    mobileNumber: user.mobileNumber || '',
+    parentMobileNumber: user.parentMobileNumber || '',
+    villageName: user.villageName || '',
+    dateOfBirth: user.dateOfBirth || null,
+    experienceYears: user.experienceYears ?? 0,
+    updatedAt: user.updatedAt,
     accountStatus: user.accountStatus || 'approved',
-    profilePhoto: user.profilePhoto
-      ? user.role === 'student'
-        ? '/api/student/profile/photo'
-        : user.role === 'teacher'
-          ? '/api/teacher/profile/photo'
-          : null
-      : null,
+    profilePhoto: profilePhotoUrl,
   };
 }
 
@@ -121,7 +141,7 @@ export async function login(req, res) {
 
   try {
     const email = identifier.toLowerCase();
-    const credentialFields = '+passwordHash +password +name';
+    const credentialFields = '+passwordHash +password +name +idCardFileId +idCardUrl';
     let user;
 
     if (role === 'student') {
@@ -152,7 +172,10 @@ export async function login(req, res) {
     if (user.role === 'student') {
       const isPreApprovalAccount =
         !user.accountStatus ||
-        (user.accountStatus === 'pending' && !user.idCardUrl && !user.idCardUploadedAt);
+        (user.accountStatus === 'pending' &&
+          !user.idCardFileId &&
+          !user.idCardUrl &&
+          !user.idCardUploadedAt);
       if (isPreApprovalAccount) {
         user.accountStatus = 'approved';
         if (!user.fullName && user.name) user.fullName = user.name;

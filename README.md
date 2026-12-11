@@ -7,7 +7,7 @@ A full-stack student attendance system built with React, Express, and MongoDB. S
 ### Student
 
 - Submit a registration with name, email, password, roll number, class, semester, and a required college ID image.
-- Upload JPG, PNG, or WEBP ID images up to 2 MB; review a preview and remove or replace the image before submitting.
+- Upload JPG, PNG, or WEBP ID images up to 5 MB; review a preview and remove or replace the image before submitting.
 - Sign in with email or roll number only after an administrator approves the account. Pending and rejected accounts receive status-specific responses.
 - View overall and subject attendance, today's status, attendance history, and a warning when attendance is below 75%.
 - See active lectures for the student's department and class, scan their QR, and receive attendance notifications.
@@ -29,7 +29,7 @@ A full-stack student attendance system built with React, Express, and MongoDB. S
 - Sign in through the separate `/admin-login` page using pre-provisioned credentials.
 - Review every pending student registration, view the private ID card, and approve or reject the request with an optional reason.
 - Manage students, teachers, subjects, and classes.
-- Permanently remove student and teacher accounts. Removing a student also deletes attendance records and the uploaded ID card; removing a teacher unassigns subjects and closes active sessions.
+- Permanently remove student and teacher accounts. Removing a student also deletes attendance records and uploaded images; removing a teacher unassigns subjects and closes active sessions.
 - View totals, today's attendance, average attendance, and students below the 75% threshold.
 - Upload or replace a PDF or image timetable (up to 4 MB); students and teachers can view it.
 - Update profile name/email and change a password after verifying the current password.
@@ -124,7 +124,7 @@ INITIAL_ADMIN_ID=
 
 For local development, leave `VITE_API_BASE_URL` empty in `client/.env`; Vite proxies `/api` to `http://localhost:5000`. For a separately hosted frontend, set `VITE_API_BASE_URL` to the backend URL ending in `/api` and set `CLIENT_URL` to the exact frontend origin.
 
-Student ID card images are kept in the private `server/uploads/id-cards/` directory and are served only through authenticated admin endpoints. Use persistent private storage (or replace the local storage adapter) when deploying to an environment with ephemeral filesystems. Timetables are stored in MongoDB.
+College ID cards and profile photos are stored in MongoDB GridFS. Profile photos are streamed through an authenticated endpoint, and ID cards are available only through department-scoped admin endpoints. Image uploads are held in memory before being written to GridFS; local `server/uploads/` files are no longer used for these uploads. Timetables are stored in MongoDB.
 
 
 
@@ -275,7 +275,6 @@ These are verified configuration requirements or current product limitations, no
 
 - **MongoDB connectivity:** A previous startup attempt reported `querySrv ECONNREFUSED` for the Atlas SRV host. When MongoDB DNS/network access or the configured URI is unavailable, the backend cannot connect and exits before serving API requests. Verify `MONGO_URI`, DNS/network access, and Atlas Network Access settings.
 - **Frontend/backend URL mismatch:** The Vite proxy applies only in development. On separate deployments, an incorrect `VITE_API_BASE_URL` can send requests to the wrong origin and produce 404s; a mismatched `CLIENT_URL` can cause CORS failures.
-- **ID card file persistence:** ID images are stored on the backend filesystem. Ephemeral hosting may discard them after restarts or redeployments; configure durable private storage before production deployment.
 - **Registration department:** The department dropdown was removed. New registrations do not select a department, and any administrator can review pending students; department-scoped approval is not currently implemented.
 - **Authentication storage:** The client keeps JWTs in `localStorage`; refresh-token rotation and httpOnly-cookie authentication are not implemented.
 - **Camera requirements:** QR scanning needs camera permission and a secure browser context (HTTPS in production).
@@ -311,3 +310,4 @@ These are verified configuration requirements or current product limitations, no
 ## License
 
 MIT (adjust as needed for your institution).
+aditya Bhosale 

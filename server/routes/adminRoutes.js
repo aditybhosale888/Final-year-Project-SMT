@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { adminLogin } from '../controllers/authController.js';
 import {
-  getPendingStudentIdCard,
+  getStudentIdCard,
   listPendingStudents,
   updateStudentStatus,
 } from '../controllers/adminController.js';
@@ -12,7 +12,7 @@ const router = Router();
 router.post('/login', adminLogin);
 router.use(authenticate, authorize('admin'), requireAdminDepartment);
 router.get('/pending-students', listPendingStudents);
-router.get('/students/:id/id-card', getPendingStudentIdCard);
+router.get('/students/:id/id-card', getStudentIdCard);
 router.patch('/students/:id/status', updateStudentStatus);
 
 export default router;

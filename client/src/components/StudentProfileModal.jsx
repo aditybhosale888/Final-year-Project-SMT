@@ -4,12 +4,9 @@ import LoadingSpinner from './LoadingSpinner.jsx';
 import {
   adminApi,
   getStudentProfileById,
-  getStudentProfilePhotoById,
+  unwrapProfileResponse,
 } from '../services/api.js';
-
-function initials(name = '') {
-  return name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'ST';
-}
+import ProfilePhoto from './ProfilePhoto.jsx';
 
 function Detail({ label, value, className = '' }) {
   return (
@@ -37,8 +34,6 @@ function statusStyle(status) {
 export default function StudentProfileModal({ studentId, onClose }) {
   const { user } = useAuth();
   const [profile, setProfile] = useState(null);
-  const [photoUrl, setPhotoUrl] = useState('');
-  const [photoFailed, setPhotoFailed] = useState(false);
   const [idCardUrl, setIdCardUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [idCardLoading, setIdCardLoading] = useState(false);
@@ -47,22 +42,14 @@ export default function StudentProfileModal({ studentId, onClose }) {
 
   useEffect(() => {
     let active = true;
-    let createdPhotoUrl = '';
 
     async function load() {
       setLoading(true);
       setError('');
-      setPhotoFailed(false);
       try {
         const { data } = await getStudentProfileById(studentId);
         if (!active) return;
-        setProfile(data.profile);
-        if (data.profile.profilePhoto) {
-          const response = await getStudentProfilePhotoById(studentId);
-          createdPhotoUrl = URL.createObjectURL(response.data);
-          if (active) setPhotoUrl(createdPhotoUrl);
-          else URL.revokeObjectURL(createdPhotoUrl);
-        }
+        setProfile(unwrapProfileResponse(data));
       } catch (requestError) {
         if (active) setError(requestError.message || 'Unable to load student profile.');
       } finally {
@@ -73,7 +60,6 @@ export default function StudentProfileModal({ studentId, onClose }) {
     load();
     return () => {
       active = false;
-      if (createdPhotoUrl) URL.revokeObjectURL(createdPhotoUrl);
     };
   }, [studentId]);
 
@@ -146,18 +132,11 @@ export default function StudentProfileModal({ studentId, onClose }) {
         ) : profile ? (
           <div className="space-y-6 p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-indigo-100 text-2xl font-bold text-indigo-700 shadow">
-                {photoUrl && !photoFailed ? (
-                  <img
-                    src={photoUrl}
-                    alt={profile.fullName}
-                    onError={() => setPhotoFailed(true)}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  initials(profile.fullName)
-                )}
-              </div>
+              <ProfilePhoto
+                user={profile}
+                name={profile.fullName}
+                className="h-24 w-24 border-4 border-white text-2xl shadow"
+              />
               <div className="min-w-0 flex-1">
                 <h3 className="text-xl font-bold text-slate-900">{profile.fullName}</h3>
                 <p className="mt-1 text-sm text-slate-600">

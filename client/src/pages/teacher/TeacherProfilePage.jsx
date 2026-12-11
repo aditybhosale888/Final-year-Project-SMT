@@ -6,7 +6,7 @@ import LoadingSpinner from '../../components/LoadingSpinner.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import DepartmentSelect from '../../components/ui/DepartmentSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { teachersApi } from '../../services/api.js';
+import { getProfilePhotoUrl, teachersApi, unwrapProfileResponse } from '../../services/api.js';
 
 const editableFields = {
   fullName: '',
@@ -44,6 +44,7 @@ export default function TeacherProfilePage() {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -58,14 +59,11 @@ export default function TeacherProfilePage() {
       try {
         const { data } = await teachersApi.getProfile();
         if (!active) return;
-        setProfile(data.profile);
-        setForm(profileFields(data.profile));
-        if (data.profile.profilePhoto) {
-          const response = await teachersApi.getProfilePhoto();
-          const nextPhotoUrl = URL.createObjectURL(response.data);
-          if (active) setPhotoUrl(nextPhotoUrl);
-          else URL.revokeObjectURL(nextPhotoUrl);
-        }
+        const nextProfile = unwrapProfileResponse(data);
+        setProfile(nextProfile);
+        setForm(profileFields(nextProfile));
+        setPhotoUrl(getProfilePhotoUrl(nextProfile) || '');
+        setPhotoFailed(false);
       } catch (requestError) {
         if (active) setError(requestError.message || 'Failed to load teacher profile.');
       } finally {
@@ -83,10 +81,6 @@ export default function TeacherProfilePage() {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
 
-  useEffect(() => () => {
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-  }, [photoUrl]);
-
   const setField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     if (field === 'mobileNumber') setMobileError('');
@@ -100,14 +94,15 @@ export default function TeacherProfilePage() {
       event.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setError('Profile photo must be 2 MB or smaller.');
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Profile photo must be 5 MB or smaller.');
       event.target.value = '';
       return;
     }
     setError('');
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
+    setPhotoFailed(false);
   };
 
   const handleSubmit = async (event) => {
@@ -126,20 +121,15 @@ export default function TeacherProfilePage() {
     setSaving(true);
     try {
       const { data } = await teachersApi.updateProfile(formData);
-      setProfile(data.profile);
-      setForm(profileFields(data.profile));
+      const nextProfile = unwrapProfileResponse(data);
+      setProfile(nextProfile);
+      setForm(profileFields(nextProfile));
+      setPhotoUrl(getProfilePhotoUrl(nextProfile) || '');
+      setPhotoFailed(false);
       setPhotoFile(null);
       if (photoPreview) {
         URL.revokeObjectURL(photoPreview);
         setPhotoPreview('');
-      }
-      if (photoFile && data.profile.profilePhoto) {
-        const response = await teachersApi.getProfilePhoto();
-        const nextPhotoUrl = URL.createObjectURL(response.data);
-        setPhotoUrl((current) => {
-          if (current) URL.revokeObjectURL(current);
-          return nextPhotoUrl;
-        });
       }
       await refreshUser();
       setSuccess('Teacher profile updated successfully.');
@@ -163,10 +153,11 @@ export default function TeacherProfilePage() {
           <h2 className="text-lg font-semibold text-slate-900">Faculty Identity</h2>
           <div className="mt-6 flex flex-col items-center text-center">
             <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-indigo-100 text-3xl font-bold text-indigo-700 shadow-md">
-              {photoPreview || photoUrl ? (
+              {photoPreview || (photoUrl && !photoFailed) ? (
                 <img
                   src={photoPreview || photoUrl}
                   alt={profile?.fullName || 'Teacher'}
+                  onError={() => setPhotoFailed(true)}
                   className="h-full w-full object-cover"
                 />
               ) : initials(profile?.fullName)}

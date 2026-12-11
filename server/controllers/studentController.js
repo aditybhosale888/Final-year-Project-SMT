@@ -5,15 +5,18 @@ import Attendance from '../models/Attendance.js';
 import Subject from '../models/Subject.js';
 import { createStudentAccount } from '../utils/createStudentAccount.js';
 import { COMPUTER_CLASSES, isComputerClass } from '../utils/computerClasses.js';
-import { removeIdCardFile } from '../middleware/idCardUpload.js';
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
 import AttendanceSession from '../models/AttendanceSession.js';
 import Notification from '../models/Notification.js';
-import {
-  resolveProfilePhotoPath,
-} from '../middleware/profilePhotoUpload.js';
 import { DEPARTMENTS, isSemesterForClass } from '../utils/academics.js';
+import { deleteFromGridFS, streamFromGridFS, uploadToGridFS } from '../utils/gridfs.js';
+import { randomUUID } from 'node:crypto';
+import { profileResponse, sameDepartment } from '../utils/profileResponse.js';
+
+const profilePhotoExtensions = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
 
 export async function getStudentNotifications(req, res) {
   try {
@@ -114,36 +117,14 @@ export async function getStudentLiveLectures(req, res) {
   }
 }
 
-function studentProfileResponse(user, student) {
-  return {
-    id: user._id,
-    fullName: user.fullName || student?.name || user.name || '',
-    email: user.email,
-    role: user.role,
-    rollNumber: user.rollNumber || student?.rollNumber || '',
-    department: user.department || student?.department || '',
-    class: user.class || student?.class || '',
-    semester: user.semester || student?.semester,
-    accountStatus: user.accountStatus,
-    profilePhoto: user.profilePhoto ? '/api/student/profile/photo' : null,
-    mobileNumber: user.mobileNumber || '',
-    parentMobileNumber: user.parentMobileNumber || '',
-    villageName: user.villageName || '',
-    address: user.address || '',
-    dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
-    gender: user.gender || '',
-    bloodGroup: user.bloodGroup || '',
-  };
-}
-
 export async function getStudentProfile(req, res) {
   try {
-    const user = await User.findById(req.user._id).select('-passwordHash -password -name');
+    const user = await User.findById(req.user._id).select('+idCardFileId');
     if (!user || user.role !== 'student') {
       return res.status(403).json({ message: 'Only students can access this profile' });
     }
     const student = await Student.findOne({ user: user._id });
-    return res.json({ profile: studentProfileResponse(user, student) });
+    return res.json({ profile: profileResponse(user, { student }) });
   } catch (err) {
     console.error('Failed to fetch student profile', err);
     return res.status(500).json({ message: 'Failed to fetch student profile' });
@@ -152,13 +133,12 @@ export async function getStudentProfile(req, res) {
 
 export async function getStudentProfilePhoto(req, res) {
   try {
-    const user = await User.findById(req.user._id).select('role profilePhoto');
+    const user = await User.findById(req.user._id).select('role profilePhotoFileId');
     if (!user || user.role !== 'student') {
       return res.status(403).json({ message: 'Only students can access this photo' });
     }
-    if (!user.profilePhoto) return res.status(404).json({ message: 'Profile photo not found' });
-    const photoPath = resolveProfilePhotoPath(user.profilePhoto);
-    return res.sendFile(photoPath);
+    if (!user.profilePhotoFileId) return res.status(404).json({ message: 'Profile photo not found' });
+    return await streamFromGridFS(user.profilePhotoFileId, res);
   } catch (err) {
     if (err.code === 'ENOENT') return res.status(404).json({ message: 'Profile photo not found' });
     console.error('Failed to load profile photo', err);
@@ -167,15 +147,19 @@ export async function getStudentProfilePhoto(req, res) {
 }
 
 export async function getStudentProfileById(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ message: 'Student not found' });
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid student ID' });
   }
 
   try {
     const user = await User.findOne({ _id: req.params.id, role: 'student' })
-      .select('-passwordHash -password -name')
+      .select('+idCardFileId')
       .lean();
-    if (!user || (req.user.role === 'admin' && user.department !== req.user.department)) {
+    if (
+      !user ||
+      (['admin', 'teacher'].includes(req.user.role) &&
+        !sameDepartment(user.department, req.user.department))
+    ) {
       return res.status(404).json({ message: 'Student not found' });
     }
 
@@ -189,8 +173,10 @@ export async function getStudentProfileById(req, res) {
         student: studentId,
         status: { $in: ['present', 'late'] },
       };
-      if (req.user.role === 'admin') {
-        const subjectIds = await Subject.find({ department: req.user.department }).distinct('_id');
+      if (['admin', 'teacher'].includes(req.user.role)) {
+        const subjectIds = await Subject.find({
+          department: String(req.user.department || '').trim(),
+        }).distinct('_id');
         sessionFilter.subject = { $in: subjectIds };
         attendanceFilter.subject = { $in: subjectIds };
       }
@@ -211,58 +197,32 @@ export async function getStudentProfileById(req, res) {
       };
     }
 
-    return res.json({
-      profile: {
-        id: user._id,
-        fullName: user.fullName || student?.name || '',
-        email: user.email,
-        rollNumber: user.rollNumber || student?.rollNumber || '',
-        class: user.class || student?.class || '',
-        semester: user.semester || student?.semester || null,
-        accountStatus: user.accountStatus || 'approved',
-        profilePhoto: user.profilePhoto ? `/api/students/${user._id}/profile/photo` : null,
-        mobileNumber: user.mobileNumber || '',
-        parentMobileNumber: user.parentMobileNumber || '',
-        villageName: user.villageName || '',
-        address: user.address || '',
-        dateOfBirth: user.dateOfBirth || null,
-        gender: user.gender || '',
-        bloodGroup: user.bloodGroup || '',
-        createdAt: user.createdAt,
-        attendance,
-      },
-    });
+    return res.json({ profile: profileResponse(user, { student, attendance }) });
   } catch (error) {
     console.error('Failed to fetch student profile by ID', error);
     return res.status(500).json({ message: 'Failed to fetch student profile' });
   }
 }
 
-export async function getStudentProfilePhotoById(req, res, next) {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(404).json({ message: 'Profile photo not found' });
+export async function getStudentProfilePhotoById(req, res) {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid student ID' });
   }
 
   try {
     const user = await User.findOne({
       _id: req.params.id,
       role: 'student',
-      ...(req.user.role === 'admin' ? { department: req.user.department } : {}),
-    }).select('profilePhoto');
-    if (!user?.profilePhoto) return res.status(404).json({ message: 'Profile photo not found' });
-    const photoPath = resolveProfilePhotoPath(user.profilePhoto);
-    return res.sendFile(
-      photoPath,
-      { headers: { 'Cache-Control': 'private, no-store' } },
-      (error) => {
-        if (!error) return;
-        if (error.code === 'ENOENT' && !res.headersSent) {
-          res.status(404).json({ message: 'Profile photo not found' });
-          return;
-        }
-        next(error);
-      }
-    );
+    }).select('profilePhotoFileId department');
+    if (
+      user &&
+      ['admin', 'teacher'].includes(req.user.role) &&
+      !sameDepartment(user.department, req.user.department)
+    ) {
+      return res.status(404).json({ message: 'Profile photo not found' });
+    }
+    if (!user?.profilePhotoFileId) return res.status(404).json({ message: 'Profile photo not found' });
+    return await streamFromGridFS(user.profilePhotoFileId, res);
   } catch (error) {
     console.error('Failed to load student profile photo', error);
     return res.status(500).json({ message: 'Failed to load profile photo' });
@@ -270,10 +230,11 @@ export async function getStudentProfilePhotoById(req, res, next) {
 }
 
 export async function updateStudentProfile(req, res) {
+  let uploadedPhotoId = null;
+  let userSaved = false;
   try {
     const user = await User.findById(req.user._id);
     if (!user || user.role !== 'student') {
-      if (req.file) await unlink(req.file.path).catch(() => {});
       return res.status(403).json({ message: 'Only students can update this profile' });
     }
 
@@ -281,7 +242,6 @@ export async function updateStudentProfile(req, res) {
     if (Object.hasOwn(body, 'department')) {
       const department = String(body.department || '').trim();
       if (!DEPARTMENTS.includes(department)) {
-        if (req.file) await unlink(req.file.path).catch(() => {});
         return res.status(400).json({ message: 'Select a valid department' });
       }
       user.department = department;
@@ -289,7 +249,6 @@ export async function updateStudentProfile(req, res) {
     if (Object.hasOwn(body, 'mobileNumber')) {
       const mobileNumber = String(body.mobileNumber || '').trim();
       if (mobileNumber && !/^\d{10}$/.test(mobileNumber)) {
-        if (req.file) await unlink(req.file.path).catch(() => {});
         return res.status(400).json({ message: 'Mobile number must be exactly 10 digits' });
       }
       user.mobileNumber = mobileNumber;
@@ -297,7 +256,6 @@ export async function updateStudentProfile(req, res) {
     if (Object.hasOwn(body, 'parentMobileNumber')) {
       const parentMobileNumber = String(body.parentMobileNumber || '').trim();
       if (parentMobileNumber && !/^\d{10}$/.test(parentMobileNumber)) {
-        if (req.file) await unlink(req.file.path).catch(() => {});
         return res.status(400).json({ message: 'Parent / guardian mobile number must be exactly 10 digits' });
       }
       user.parentMobileNumber = parentMobileNumber;
@@ -311,7 +269,6 @@ export async function updateStudentProfile(req, res) {
       } else {
         const dateOfBirth = new Date(`${dateValue}T00:00:00.000Z`);
         if (!Number.isFinite(dateOfBirth.getTime()) || dateOfBirth.toISOString().slice(0, 10) !== dateValue) {
-          if (req.file) await unlink(req.file.path).catch(() => {});
           return res.status(400).json({ message: 'Enter a valid date of birth' });
         }
         user.dateOfBirth = dateOfBirth;
@@ -320,7 +277,6 @@ export async function updateStudentProfile(req, res) {
     if (Object.hasOwn(body, 'gender')) {
       const gender = String(body.gender);
       if (!['Male', 'Female', 'Other', ''].includes(gender)) {
-        if (req.file) await unlink(req.file.path).catch(() => {});
         return res.status(400).json({ message: 'Select a valid gender' });
       }
       user.gender = gender;
@@ -328,34 +284,28 @@ export async function updateStudentProfile(req, res) {
     if (Object.hasOwn(body, 'bloodGroup')) {
       const bloodGroup = String(body.bloodGroup);
       if (!['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', ''].includes(bloodGroup)) {
-        if (req.file) await unlink(req.file.path).catch(() => {});
         return res.status(400).json({ message: 'Select a valid blood group' });
       }
       user.bloodGroup = bloodGroup;
     }
 
-    const oldProfilePhoto = user.profilePhoto;
+    const oldProfilePhotoId = user.profilePhotoFileId;
     if (req.file) {
-      const fileName = path.basename(req.file.path);
-      user.profilePhoto = path.posix.join('uploads', 'profile-photos', fileName);
+      const extension = profilePhotoExtensions[req.file.mimetype];
+      if (!extension) throw new Error('Unsupported profile photo image type');
+      const uploadedPhoto = await uploadToGridFS(
+        req.file.buffer,
+        `${randomUUID()}${extension}`,
+        req.file.mimetype,
+        { purpose: 'profile-photo', userId: user._id }
+      );
+      uploadedPhotoId = uploadedPhoto.fileId;
+      user.profilePhotoFileId = uploadedPhoto.fileId;
+      user.profilePhotoContentType = uploadedPhoto.contentType;
     }
-
-    try {
-      await user.save();
-    } catch (err) {
-      if (req.file) await unlink(req.file.path).catch(() => {});
-      throw err;
-    }
-
-    if (req.file && oldProfilePhoto) {
-      try {
-        await unlink(resolveProfilePhotoPath(oldProfilePhoto));
-      } catch (error) {
-        if (error.code !== 'ENOENT') {
-          console.error('Failed to remove old profile photo', error);
-        }
-      }
-    }
+    await user.save();
+    userSaved = true;
+    if (req.file && oldProfilePhotoId) await deleteFromGridFS(oldProfilePhotoId);
 
     const student = await Student.findOne({ user: user._id });
     if (student && Object.hasOwn(body, 'department')) {
@@ -364,6 +314,7 @@ export async function updateStudentProfile(req, res) {
     }
     return res.json({ profile: studentProfileResponse(user, student) });
   } catch (err) {
+    if (uploadedPhotoId && !userSaved) await deleteFromGridFS(uploadedPhotoId);
     console.error('Failed to update student profile', err);
     return res.status(500).json({ message: 'Failed to update student profile' });
   }
@@ -387,7 +338,7 @@ export async function listStudents(req, res) {
       ];
     }
     const students = await Student.find(filter)
-      .populate('user', 'email role accountStatus semester')
+      .populate('user', 'email role accountStatus semester profilePhotoFileId updatedAt')
       .sort({ name: 1 });
     return res.json(students);
   } catch (err) {
@@ -396,12 +347,28 @@ export async function listStudents(req, res) {
 }
 
 export async function getStudent(req, res) {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid student ID' });
+  }
+
   try {
-    const filter = { _id: req.params.id };
-    if (req.user.role === 'admin') filter.department = req.user.department;
-    const student = await Student.findOne(filter).populate('user', 'email role');
+    const student = await Student.findById(req.params.id);
     if (!student) return res.status(404).json({ message: 'Student not found' });
-    return res.json(student);
+    const user = await User.findById(student.user).select('+idCardFileId');
+    if (!user) return res.status(404).json({ message: 'Student not found' });
+    if (
+      ['admin', 'teacher'].includes(req.user.role) &&
+      !sameDepartment(user.department || student.department, req.user.department)
+    ) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const profile = profileResponse(user, { student });
+    return res.json({
+      ...student.toObject(),
+      profile,
+      user: profile,
+    });
   } catch (err) {
     return res.status(500).json({ message: 'Failed to fetch student' });
   }
@@ -531,7 +498,7 @@ export async function deleteStudent(req, res) {
     const user = await User.findOne({
       _id: id,
       ...(req.user.role === 'admin' ? { department: req.user.department } : {}),
-    });
+    }).select('+idCardFileId');
     if (!user) return res.status(404).json({ message: 'Student not found' });
     if (user.role !== 'student') {
       return res.status(403).json({ message: 'This account is not a student' });
@@ -543,14 +510,6 @@ export async function deleteStudent(req, res) {
       studentRecords.some((student) => student.department !== req.user.department)
     ) {
       return res.status(404).json({ message: 'Student not found' });
-    }
-
-    if (user.idCardUrl) {
-      try {
-        await removeIdCardFile(user.idCardUrl);
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
     }
 
     const studentIds = studentRecords.map((student) => student._id);
@@ -568,6 +527,10 @@ export async function deleteStudent(req, res) {
     }
 
     await Student.deleteMany({ user: user._id });
+    await Promise.all([
+      deleteFromGridFS(user.idCardFileId),
+      deleteFromGridFS(user.profilePhotoFileId),
+    ]);
     await User.deleteOne({ _id: user._id });
 
     return res.json({ message: 'Student account removed successfully' });

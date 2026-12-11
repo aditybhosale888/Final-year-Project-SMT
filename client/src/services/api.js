@@ -1,6 +1,27 @@
 import axios from 'axios';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') || '/api';
+const API_ORIGIN = /^https?:\/\//i.test(apiBaseUrl)
+  ? apiBaseUrl.replace(/\/api\/?$/i, '')
+  : '';
+
+export function getProfilePhotoUrl(user) {
+  const userId = user?._id || user?.id;
+  const hasPhoto = Boolean(
+    user?.profilePhotoFileId ||
+    user?.hasProfilePhoto ||
+    user?.profilePhotoUrl ||
+    user?.profilePhoto
+  );
+  if (!userId || !hasPhoto) return null;
+
+  const updatedAt = encodeURIComponent(user.updatedAt || '');
+  return `${API_ORIGIN}/api/files/profile-photo/${userId}?t=${updatedAt}`;
+}
+
+export function unwrapProfileResponse(data) {
+  return data?.profile || data?.student || data?.teacher || data?.user || data;
+}
 
 const api = axios.create({
   baseURL: apiBaseUrl,
@@ -63,19 +84,13 @@ export const studentsApi = {
   updateProfile: (formData) => api.put('/student/profile', formData, {
     headers: { 'Content-Type': null },
   }),
-  getProfilePhoto: () => api.get('/student/profile/photo', { responseType: 'blob' }),
-  getProfilePhotoById: (id) => api.get(`/students/${id}/profile/photo`, { responseType: 'blob' }),
 };
 
 export const getStudentProfile = () => api.get('/student/profile');
 export const updateStudentProfile = (formData) =>
   api.put('/student/profile', formData, { headers: { 'Content-Type': null } });
 export const getStudentProfileById = (id) => api.get(`/students/${id}/profile`);
-export const getStudentProfilePhotoById = (id) =>
-  api.get(`/students/${id}/profile/photo`, { responseType: 'blob' });
 export const getTeacherProfileById = (id) => api.get(`/teachers/${id}/profile`);
-export const getTeacherProfilePhotoById = (id) =>
-  api.get(`/teachers/${id}/profile/photo`, { responseType: 'blob' });
 
 export const adminApi = {
   pendingStudents: () => api.get('/admin/pending-students'),
@@ -91,7 +106,6 @@ export const teachersApi = {
   updateProfile: (formData) => api.put('/teacher/profile', formData, {
     headers: { 'Content-Type': null },
   }),
-  getProfilePhoto: () => api.get('/teacher/profile/photo', { responseType: 'blob' }),
   create: (data) => api.post('/teachers', data),
   update: (id, data) => api.put(`/teachers/${id}`, data),
   deleteTeacher: (id) => api.delete(`/teachers/${id}`),

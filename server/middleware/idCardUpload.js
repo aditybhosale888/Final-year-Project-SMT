@@ -1,26 +1,19 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 
-const middlewareDirectory = path.dirname(fileURLToPath(import.meta.url));
-const serverDirectory = path.resolve(middlewareDirectory, '..');
-const idCardDirectory = path.resolve(serverDirectory, 'uploads', 'id-cards');
-
 const allowedTypes = {
-  'image/jpeg': { extension: '.jpg', extensions: ['.jpg', '.jpeg'] },
-  'image/png': { extension: '.png', extensions: ['.png'] },
-  'image/webp': { extension: '.webp', extensions: ['.webp'] },
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
 };
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter(_req, file, callback) {
-    const type = allowedTypes[file.mimetype];
+    const extensions = allowedTypes[file.mimetype];
     const extension = path.extname(file.originalname).toLowerCase();
-    if (!type || !type.extensions.includes(extension)) {
+    if (!extensions || !extensions.includes(extension)) {
       return callback(new Error('ID card must be a JPG, PNG, or WEBP image'));
     }
     return callback(null, true);
@@ -31,7 +24,7 @@ export function parseIdCardUpload(req, res, next) {
   upload.single('idCard')(req, res, (error) => {
     if (!error) return next();
     if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ message: 'ID card image must be 2 MB or smaller' });
+      return res.status(413).json({ message: 'ID card image must be 5 MB or smaller' });
     }
     return res.status(400).json({ message: error.message || 'Invalid ID card upload' });
   });
@@ -59,36 +52,4 @@ export function validateIdCardUpload(req, res, next) {
     return res.status(400).json({ message: 'ID card contents do not match a supported image type' });
   }
   return next();
-}
-
-export async function saveIdCardFile(file) {
-  const extension = allowedTypes[file.mimetype]?.extension;
-  if (!extension) throw new Error('Unsupported ID card image type');
-
-  await mkdir(idCardDirectory, { recursive: true });
-  const fileName = `${randomUUID()}${extension}`;
-  const relativePath = path.posix.join('uploads', 'id-cards', fileName);
-  await writeFile(path.join(idCardDirectory, fileName), file.buffer, { flag: 'wx' });
-  return relativePath;
-}
-
-export function resolveIdCardPath(relativePath) {
-  if (typeof relativePath !== 'string' || path.isAbsolute(relativePath)) {
-    throw new Error('Invalid stored ID card path');
-  }
-
-  const resolvedPath = path.resolve(serverDirectory, relativePath);
-  const relativeToIdCards = path.relative(idCardDirectory, resolvedPath);
-  if (
-    !relativeToIdCards ||
-    relativeToIdCards.startsWith('..') ||
-    path.isAbsolute(relativeToIdCards)
-  ) {
-    throw new Error('Invalid stored ID card path');
-  }
-  return resolvedPath;
-}
-
-export async function removeIdCardFile(relativePath) {
-  await unlink(resolveIdCardPath(relativePath));
 }
