@@ -319,7 +319,7 @@ export default function StudentProfilePage() {
               <Button type="button" variant="secondary" onClick={cancelEditing} disabled={saving}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving} className="bg-[#4F46E5] hover:bg-[#4338CA]">
+              <Button type="submit" disabled={saving} holdToConfirm className="bg-[#4F46E5] hover:bg-[#4338CA]">
                 {saving ? 'Saving...' : 'Save Changes'}
               </Button>
             </div>

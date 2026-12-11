@@ -294,7 +294,7 @@ export default function RegisterPage() {
                   )}
                 </div>
 
-                <Button type="submit" disabled={submitting} className="w-full">
+                <Button type="submit" disabled={submitting} holdToConfirm className="w-full">
                   {submitting ? 'Submitting registration...' : 'Submit for approval'}
                 </Button>
               </form>

@@ -236,6 +236,7 @@ export default function AdminPendingStudentsPage() {
                   <Button
                     variant="danger"
                     disabled={updating}
+                    holdToConfirm
                     onClick={() => updateStatus('rejected')}
                   >
                     {updating ? 'Rejecting...' : 'Confirm rejection'}
@@ -253,6 +254,7 @@ export default function AdminPendingStudentsPage() {
                   <Button
                     variant="success"
                     disabled={updating || loadingCard || !idCardUrl}
+                    holdToConfirm
                     onClick={() => updateStatus('approved')}
                   >
                     {updating ? 'Approving...' : 'Approve'}

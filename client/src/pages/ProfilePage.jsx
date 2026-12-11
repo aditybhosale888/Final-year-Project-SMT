@@ -77,7 +77,7 @@ export default function ProfilePage() {
                 </p>
               </div>
             )}
-            <Button type="submit" disabled={savingProfile}>
+            <Button type="submit" disabled={savingProfile} holdToConfirm>
               {savingProfile ? 'Saving...' : 'Save changes'}
             </Button>
           </form>

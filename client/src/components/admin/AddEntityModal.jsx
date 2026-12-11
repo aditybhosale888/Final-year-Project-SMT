@@ -62,7 +62,7 @@ export default function AddEntityModal({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+            <Button type="submit" disabled={loading} holdToConfirm className="w-full sm:w-auto">
               {loading ? loadingLabel : submitLabel}
             </Button>
           </div>

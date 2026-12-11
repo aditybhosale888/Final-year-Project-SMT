@@ -5,6 +5,7 @@ import LoadingSpinner from '../../components/LoadingSpinner.jsx';
 import { COMPUTER_CLASSES } from '../../components/ui/ClassSelect.jsx';
 import { sessionsApi, teachersApi } from '../../services/api.js';
 import StudentProfileModal from '../../components/StudentProfileModal.jsx';
+import HoldToConfirm from '../../components/ui/hold-to-confirm.jsx';
 
 function useCountdown(expiresAt) {
   const [remaining, setRemaining] = useState(0);
@@ -164,13 +165,13 @@ export default function TeacherSessionPage() {
                 <div className="mt-4 inline-block rounded-xl border border-slate-200 bg-white p-4">
                   <QRCodeSVG value={qrPayload} size={220} level="M" includeMargin className="h-auto max-w-full" />
                 </div>
-                <button
+                <HoldToConfirm
                   type="button"
                   onClick={handleClose}
                   className="mt-5 min-h-11 w-full rounded-lg bg-[#EF4444] px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-600 sm:w-auto"
                 >
-                  Exit &amp; Save Attendance
-                </button>
+                  <span className="relative z-10">Exit &amp; Save Attendance</span>
+                </HoldToConfirm>
               </>
             ) : null}
           </section>
@@ -289,13 +290,13 @@ export default function TeacherSessionPage() {
                 >
                   Cancel
                 </button>
-                <button
+                <HoldToConfirm
                   type="submit"
                   disabled={creating || !subjectId || !roomNumber.trim()}
                   className="min-h-11 rounded-lg bg-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {creating ? 'Starting...' : 'Start & Generate QR'}
-                </button>
+                  <span className="relative z-10">{creating ? 'Starting...' : 'Start & Generate QR'}</span>
+                </HoldToConfirm>
               </div>
             </form>
           </section>

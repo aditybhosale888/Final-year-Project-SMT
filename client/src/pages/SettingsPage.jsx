@@ -96,7 +96,7 @@ export default function SettingsPage() {
               }))}
             />
           </label>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving} holdToConfirm>
             {saving ? 'Changing...' : 'Change password'}
           </Button>
         </form>

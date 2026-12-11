@@ -1,3 +1,5 @@
+import HoldToConfirm from './ui/hold-to-confirm.jsx';
+
 export default function ConfirmDeleteModal({
   title,
   message,
@@ -38,14 +40,14 @@ export default function ConfirmDeleteModal({
           >
             Cancel
           </button>
-          <button
+          <HoldToConfirm
             type="button"
             onClick={onConfirm}
             disabled={loading}
             className="min-h-10 rounded-lg bg-[#EF4444] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC2626] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'Deleting...' : 'Delete Profile'}
-          </button>
+            <span className="relative z-10">{loading ? 'Deleting...' : 'Delete Profile'}</span>
+          </HoldToConfirm>
         </div>
       </section>
     </div>

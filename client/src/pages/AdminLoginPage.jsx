@@ -70,7 +70,7 @@ export default function AdminLoginPage() {
               className="ios-input mt-1.5"
             />
           </label>
-          <Button type="submit" disabled={submitting} className="mt-2 w-full">
+          <Button type="submit" disabled={submitting} holdToConfirm className="mt-2 w-full">
             {submitting ? 'Signing in...' : 'Sign In'}
           </Button>
         </form>

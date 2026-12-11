@@ -1,3 +1,5 @@
+import MgHookQuestion from './ui/mg-hook-question.jsx';
+
 const engineeringTools = [
   { branch: 'Computer', tool: 'CODE' },
   { branch: 'Mechanical', tool: 'CAD' },
@@ -9,7 +11,7 @@ const engineeringTools = [
 
 export default function EngineeringHero() {
   return (
-    <section aria-labelledby="engineering-hero-heading" className="mx-auto w-full max-w-xl">
+    <section aria-labelledby="engineering-hero-heading" className="mx-auto w-full min-w-0 max-w-xl">
       <div className="mb-5 flex items-center gap-3 sm:mb-8">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-600 shadow-lg shadow-indigo-950/10">
           <svg
@@ -26,26 +28,19 @@ export default function EngineeringHero() {
         </div>
         <div>
           <p className="text-sm font-bold tracking-[0.18em] text-slate-900">GPA AMBAD</p>
-          <p className="text-xs text-slate-400">SMART ATTENDANCE</p>
         </div>
       </div>
 
-      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-indigo-600">
-        Engineering · Learning · Growth
-      </p>
       <h1
         id="engineering-hero-heading"
-        className="max-w-lg text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-5xl"
+        className="break-words text-[clamp(2rem,9.5vw,3rem)] font-bold leading-[1.05] tracking-[-0.055em] text-slate-900"
       >
-        Build your future.
-        <span className="block bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-          Be present for it.
-        </span>
+        SMART ATTENDANCE
       </h1>
-      <p className="mt-4 max-w-lg text-sm leading-6 text-slate-300 sm:text-base">
-        One campus, many disciplines. Keep track of every class, every session, and every step
-        forward.
+      <p className="mt-3 text-xs font-semibold uppercase tracking-[0.24em] text-indigo-600">
+        Engineering · Learning · Growth
       </p>
+      <MgHookQuestion />
 
       <EngineeringIllustration />
     </section>

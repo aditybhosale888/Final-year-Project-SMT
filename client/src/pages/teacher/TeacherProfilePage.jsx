@@ -280,7 +280,7 @@ export default function TeacherProfilePage() {
               </Field>
             </div>
             <div className="flex justify-end border-t border-slate-200 pt-5">
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" disabled={saving} holdToConfirm>
                 {saving ? 'Saving...' : 'Save Changes'}
               </Button>
             </div>

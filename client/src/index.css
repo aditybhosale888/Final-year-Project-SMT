@@ -39,6 +39,7 @@ body,
 
 body {
   margin: 0;
+  overflow-x: hidden;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Roboto, sans-serif;
   color: var(--primary-text);
   background-color: var(--page-background);
@@ -132,6 +133,15 @@ textarea {
   transition-timing-function: ease;
 }
 
+button,
+a[href] {
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease, translate 140ms ease-out;
+}
+
+button {
+  min-height: 44px !important;
+}
+
 .app-button {
   border: 1px solid transparent;
   border-radius: 8px;
@@ -177,6 +187,29 @@ textarea {
 
 .app-button[data-variant='success']:hover {
   background-color: #059669;
+}
+
+.hold-to-confirm-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.hold-to-confirm-button::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: rgb(255 255 255 / 0.2);
+  content: '';
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 900ms linear;
+}
+
+.hold-to-confirm-button[data-holding='true']::before {
+  transform: scaleX(1);
 }
 
 .app-alert {
@@ -596,6 +629,13 @@ table thead th {
     background-attachment: scroll;
   }
 
+  @media (pointer: coarse) {
+    button,
+    a[href] {
+      translate: 0 0 !important;
+    }
+  }
+
   input,
   select,
   textarea {
@@ -685,6 +725,11 @@ table thead th {
   .engineering-float {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button,
+  a[href] {
     transition-duration: 0.01ms !important;
   }
 }
